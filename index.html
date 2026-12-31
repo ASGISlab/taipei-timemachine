@@ -1,0 +1,101 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>臺北 3D 城市地景時光機</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' fill='%23182022'/%3E%3Cpath d='M6 22h20M10 22v-8h5v8m3 0V8h5v14' stroke='%23fff' stroke-width='2.5' fill='none'/%3E%3C/svg%3E">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Semi+Condensed:wght@500;600&family=Noto+Sans+TC:wght@400;500;700&display=swap">
+  <link rel="stylesheet" href="https://js.arcgis.com/4.31/esri/themes/light/main.css">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <div id="view" aria-label="3D 地景檢視"></div>
+
+  <aside id="panel" aria-label="圖資面板">
+    <header>
+      <h1>臺北 3D 城市地景時光機</h1>
+      <button id="panel-toggle" type="button" aria-expanded="true" aria-controls="panel-body">收合</button>
+    </header>
+    <div id="panel-body">
+      <div class="block">
+        <label class="switch"><input type="checkbox" id="sw-extent"><span></span>顯示影像範圍框</label>
+        <label class="switch"><input type="checkbox" id="sw-filter"><span></span>依期間篩選</label>
+        <label class="switch"><input type="checkbox" id="sw-model"><span></span>現況 3D 建物模型</label>
+        <div id="model-opts">
+          <select id="model-style" aria-label="模型樣式">
+            <option value="lod1">114 年版積木模型</option>
+            <option value="real">全市仿真貼圖模型</option>
+          </select>
+          <label class="range">不透明度<input type="range" id="model-opacity" min="10" max="100" step="5"></label>
+        </div>
+      </div>
+
+      <div class="block">
+        <label class="goto">前往
+          <select id="places"><option value="">選擇地點…</option></select>
+        </label>
+      </div>
+
+      <div class="block list-block">
+        <div class="list-head">
+          <div class="chips" role="group" aria-label="圖資類別">
+            <button type="button" class="chip" data-kind="aerial" aria-pressed="true">航測影像</button>
+            <button type="button" class="chip" data-kind="scan" aria-pressed="true">歷史類比掃描</button>
+          </div>
+          <span id="count" aria-live="polite"></span>
+        </div>
+        <ul id="list"></ul>
+        <p id="empty" hidden></p>
+      </div>
+
+      <div class="block meta" id="meta" aria-live="polite"></div>
+    </div>
+  </aside>
+
+  <section id="timeline" aria-label="時間軸">
+    <div class="tl-ctrl">
+      <button type="button" id="prev" title="較早的影像" aria-label="較早的影像"><svg viewBox="0 0 24 24"><path d="M15 5 7 12l8 7zM5 5h2v14H5z"/></svg></button>
+      <button type="button" id="play" title="依年代播放" aria-label="依年代播放"><svg viewBox="0 0 24 24"><path class="i-play" d="M7 4v16l13-8z"/><path class="i-pause" d="M6 4h4v16H6zM14 4h4v16h-4z"/></svg></button>
+      <button type="button" id="next" title="較近的影像" aria-label="較近的影像"><svg viewBox="0 0 24 24"><path d="m9 5 8 7-8 7zM17 5h2v14h-2z"/></svg></button>
+    </div>
+    <div class="tl-now">
+      <strong id="now-year"></strong>
+      <span id="now-era"></span>
+      <i id="busy" hidden>載入中</i>
+    </div>
+    <div class="tl-main">
+      <div id="track">
+        <div id="marks"></div>
+        <div id="rail"></div>
+        <div id="window"></div>
+        <button type="button" class="thumb" id="th-from" role="slider" aria-label="期間起始年"><b></b></button>
+        <button type="button" class="thumb" id="th-to" role="slider" aria-label="期間結束年"><b></b></button>
+        <div id="axis"></div>
+      </div>
+    </div>
+  </section>
+
+  <div id="dlg-info" class="dlg">
+    <h2>關於這個雛形</h2>
+    <p>把臺北市 1912 年以來的航測影像與掃描圖，鋪在市府高程地形上，再疊上現況 3D 建物，從同一個視角比較地景變化。</p>
+    <p><b>操作</b>　左鍵平移、右鍵旋轉與俯仰、滾輪縮放。拖曳時間軸兩端可設定期間，點選刻度或清單可切換影像。</p>
+    <p><b>刻度</b>　<i class="k in"></i>期間內　<i class="k out"></i>期間外　<i class="k"></i>目前視野無影像　<i class="k hollow"></i>空心為掃描圖</p>
+    <p><b>判讀提醒</b>　3D 建物是現況，不是影像當年的建物。早期影像的定位誤差可能達數公尺以上，地形也是現代高程，不反映整地或河道改變。</p>
+    <p><b>資料來源</b>　<a href="https://historygis.udd.gov.taipei/urban/" target="_blank" rel="noopener">臺北市歷史圖資展示系統</a>（臺北市政府都市發展局）。仿真貼圖模型由該系統介接自內政部國土測繪中心。</p>
+    <p class="small">介面概念參考桐村喬「<a href="https://tkirimura.github.io/3dviewer/ltm/" target="_blank" rel="noopener">Landscape Time Machine</a>」。</p>
+  </div>
+  <div id="dlg-share" class="dlg">
+    <h2>分享目前畫面</h2>
+    <p>連結會保留視角、期間與選取的影像。</p>
+    <div class="share-row"><input id="share-url" readonly aria-label="分享連結"><button type="button" id="share-copy">複製連結</button></div>
+  </div>
+
+  <div id="toast" role="status" hidden></div>
+
+  <script src="layers.js"></script>
+  <script src="https://js.arcgis.com/4.31/"></script>
+  <script src="app.js"></script>
+</body>
+</html>
